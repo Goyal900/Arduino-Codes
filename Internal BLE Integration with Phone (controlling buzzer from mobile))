@@ -1,0 +1,73 @@
+
+#include <ArduinoBLE.h>
+
+#define BUZZER 7
+
+BLEService buzzerService("180A");
+
+BLEStringCharacteristic buzzerCharacteristic(
+  "2A57",
+  BLERead | BLEWrite,
+  10
+);
+
+void setup() {
+  Serial.begin(9600);
+
+  pinMode(BUZZER, OUTPUT);
+  digitalWrite(BUZZER, LOW);
+
+  Serial.println("Starting Internal BLE...");
+
+  if (!BLE.begin()) {
+    Serial.println("BLE Initialization Failed!");
+    while (1);
+  }
+
+  BLE.setLocalName("UNO_R4_BUZZER");
+  BLE.setAdvertisedService(buzzerService);
+
+  buzzerService.addCharacteristic(buzzerCharacteristic);
+  BLE.addService(buzzerService);
+
+  buzzerCharacteristic.writeValue("OFF");
+
+  BLE.advertise();
+
+  Serial.println("BLE Ready!");
+  Serial.println("Waiting for connection...");
+}
+
+void loop() {
+  BLE.poll();
+
+  BLEDevice central = BLE.central();
+
+  if (central) {
+    Serial.println("Bluetooth Connected!");
+
+    while (central.connected()) {
+      BLE.poll();
+
+      if (buzzerCharacteristic.written()) {
+        String command = buzzerCharacteristic.value();
+
+        command.trim();
+        command.toUpperCase();
+
+        if (command == "ON") {
+          digitalWrite(BUZZER, HIGH);
+          Serial.println("Buzzer ON");
+        }
+
+        else if (command == "OFF") {
+          digitalWrite(BUZZER, LOW);
+          Serial.println("Buzzer OFF");
+        }
+      }
+    }
+
+    digitalWrite(BUZZER, LOW);
+    Serial.println("Bluetooth Disconnected!");
+  }
+}
